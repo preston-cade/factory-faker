@@ -7,13 +7,12 @@ clock; they know nothing about MQTT, Sparkplug, or Ignition — publishing
 lives in publisher.py (see README: Architecture).
 '''
 
-import pysparkplug as psp
 from abc import ABC, abstractmethod
 
 Scalar = bool | int | float | str
 
 class Sensor(ABC):
-    DATATYPE: psp.DataType
+    DATATYPE: type # float, int, bool, str
     def __init__(self, name: str, unit: str):
         self.name = name
         self.unit = unit
@@ -24,7 +23,7 @@ class Sensor(ABC):
         ...
 
 class TemperatureSensor(Sensor):
-    DATATYPE = psp.DataType.Float64
+    DATATYPE: float
 
     def sample(self, t: float) -> float:
         return 0.0 # TODO: make return something other than freezing
