@@ -1,3 +1,9 @@
+-e git+https://github.com/preston-cade/factory-faker.git@718f11cea71d311010c32537690ad2150d8a17bb#egg=factory_faker
+iniconfig==2.3.1
+packaging==26.4
 paho-mqtt==1.6.1
+pluggy==1.7.0
 protobuf==7.36.2
+Pygments==2.21.0
 pysparkplug==0.6.1
+pytest==9.2.0
