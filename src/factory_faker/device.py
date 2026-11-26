@@ -15,7 +15,8 @@ class Device:
     '''A named container of sensors that samples as a batch.  Generic by design.'''
     
     def __init__(self, name: str, sensor_specs: list[SensorSpec]):
-        self.name = nameself.sensors: list[Sensor] = []
+        self.name = name
+        self.sensors: list[Sensor] = []
         for spec in sensor_specs:
             try:
                 sensor_cls = SENSOR_REGISTRY[spec.type]
