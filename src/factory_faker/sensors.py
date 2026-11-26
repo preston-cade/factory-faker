@@ -18,12 +18,21 @@ class Sensor(ABC):
         self.unit = unit
     
     @abstractmethod
-    'Return this sensor\'s value at time t'
     def sample(self, t: float) -> Scalar:
+        'Return this sensor\'s value at time t' 
         ...
 
 class TemperatureSensor(Sensor):
-    DATATYPE: float
+    DATATYPE = float
+
+    def __init__(self, name: str, unit: str, start: float, target: float, k: float = 0.1, noise: float = 0.0):
+        super().__init__(name, unit)
+        self._value = start
+        self.target = target
+        self.k = k
+        self.noise = noise
 
     def sample(self, t: float) -> float:
-        return 0.0 # TODO: make return something other than freezing
+        self._value += self.k * (self.target - self._value)
+        self._value += random.uniform(-self.noise, self.noise)
+        return self._value
