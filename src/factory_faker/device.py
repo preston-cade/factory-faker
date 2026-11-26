@@ -30,7 +30,7 @@ class Device:
         self._validate()
     
     def _validate(self) -> None:
-        name = [s.name for s in self.sensors]
+        names = [s.name for s in self.sensors]
         dupes = {n for n in names if names.count(n) > 1}
         if dupes:
             raise ValueError(f"devicxe '{self.name}': duplicate sensor names {sorted(dupes)}")
