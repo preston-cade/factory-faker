@@ -37,3 +37,7 @@ class TemperatureSensor(Sensor):
         self._value += self.k * (self.target - self._value)
         self._value += random.uniform(-self.noise, self.noise)
         return self._value
+
+SENSOR_REGISTRY: dict[str, type[Sensor]] = {
+    "temperature": TemperatureSensor
+}
