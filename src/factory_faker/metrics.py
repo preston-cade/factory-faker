@@ -1,5 +1,5 @@
 '''Metric value objects passed from generation (devices/sensors) to publication (publisher).'''
-from dataclasses import dataclasses
+from dataclasses import dataclass
 from .sensors import Scalar
 
 @dataclass(frozen=True)
