@@ -5,7 +5,7 @@ from .metrics import MetricData
 class Machine:
     '''An edge node: a named grouping of devices plus node-level metrics.'''
 
-    def __init__(self, nmame: str, devices: list[Device]):
+    def __init__(self, name: str, devices: list[Device]):
         self.name = name
         self.devices = devices
         self._validate()
