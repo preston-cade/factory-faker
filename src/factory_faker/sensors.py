@@ -8,6 +8,7 @@ lives in publisher.py (see README: Architecture).
 '''
 
 from abc import ABC, abstractmethod
+import random
 
 Scalar = bool | int | float | str
 
