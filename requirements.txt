@@ -1,4 +1,3 @@
--e git+https://github.com/preston-cade/factory-faker.git@718f11cea71d311010c32537690ad2150d8a17bb#egg=factory_faker
 iniconfig==2.3.1
 packaging==26.4
 paho-mqtt==1.6.1
