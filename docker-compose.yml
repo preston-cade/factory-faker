@@ -1,0 +1,61 @@
+# docker-compose.yml — local OT dev stack: simulated factory + broker + viewer + historian + SCADA
+# All host bindings are loopback-only (127.0.0.1) — nothing exposed to the LAN.
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    container_name: ot-broker
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+    ports:
+      - "127.0.0.1:1883:1883"              # host MQTT Explorer / MQTTX desktop access
+    restart: unless-stopped
+
+  faker:
+    build:
+      context: .
+      dockerfile: src/Dockerfile
+    container_name: ot-faker
+    environment:
+      - MQTT_HOST=broker                    # seam for the future PahoJsonPublisher
+      - MQTT_PORT=1883
+      - MQTT_USER=${MQTT_USER}
+      - MQTT_PASS=${MQTT_PASS}
+    depends_on:
+      - broker
+    restart: unless-stopped
+
+  # mqttx-web:
+  #   image: emqx/mqttx-web:latest            # check whether a versioned tag exists; prefer pinning
+  #   container_name: ot-viewer
+  #   ports:
+  #     - "127.0.0.1:8084:80"                 # viewer at http://localhost:8084
+  #   depends_on:
+  #     - broker
+  #   restart: unless-stopped
+
+  postgres:
+    image: postgres:16                     # verify tag; 16 or 17 both fine — pick and pin
+    container_name: ot-postgres
+    environment:
+      - POSTGRES_USER=faker_historian
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=tag_history
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"              # host access for psql/dbeaver debugging
+    restart: unless-stopped
+
+  ignition:
+    image: inductiveautomation/ignition:8.3
+    container_name: ot-ignition
+    volumes:
+      - ignition-data:/var/lib/docker       # per official image docs — verify the exact path
+    ports:
+      - "127.0.0.1:8088:8088"               # gateway at http://localhost:8088
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  ignition-data:
