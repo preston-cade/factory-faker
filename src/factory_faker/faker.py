@@ -1,6 +1,6 @@
 '''FactoryFaker: orchestrator = config -> machines, clock, tick loop -> publisher.'''
 import time
-from .machine import Maching
+from .machine import Machine
 from .device import Device, SensorSpec
 
 class FactoryFaker:
@@ -13,7 +13,7 @@ class FactoryFaker:
         self.t = 0.0
     
     @classmethod
-    def from_config(cls, machines_cfg, tick_seconds: float = 1.0):
+    def from_config(cls, machines_cfg, publisher, tick_seconds: float = 1.0):
         '''Build from already parsed config sections (machines list of dicts).'''
         machines = [
             Machine(m['name'], [
@@ -29,7 +29,7 @@ class FactoryFaker:
     def tick(self) -> None:
         '''Advance sim time by oine tick and publish the flattened batch.'''
         self.t += self.tick_seconds
-        batch = [, for machine in self.machines for m in machine.sample(self.t)]
+        batch = [m for machine in self.machines for m in machine.sample(self.t)]
         self.publisher.publish(batch)
     
     def run(self) -> None:
