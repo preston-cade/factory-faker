@@ -16,6 +16,6 @@ class Machine:
         if dupes:
             raise ValueError(f"machine '{self.name}': duplicate device names {sorted(dupes)}")
         
-    def sample(self, t: float) -> List[MetricData]:
+    def sample(self, t: float) -> list[MetricData]:
         '''Collect one tick's worth of metrics across all devices.'''
         return [m for d in self.devices for m in d.sample(t)]
