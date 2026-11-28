@@ -29,8 +29,12 @@ class FactoryFaker:
     def tick(self) -> None:
         '''Advance sim time by oine tick and publish the flattened batch.'''
         self.t += self.tick_seconds
-        batch = [m for machine in self.machines for m in machine.sample(self.t)]
-        self.publisher.publish(batch)
+        tick_batches: dict[str, dict[str, list[MetricData]]] = {}
+        for machine in self.machines:
+            tick_batches[machine.name] = {}
+            for device in machine.devices:
+                tick_batches[machine.name][device.name] = device.sample(self.t)
+        self.publisher.publish(tick_batches)
     
     def run(self) -> None:
         '''Loop forever (Ctrl-C to stop) - sleep-tied to wall clock for now.'''
