@@ -2,6 +2,15 @@
 import json, os
 import paho.mqtt.client as mqtt
 from .metrics import MetricData
+import pysparkplug as psp
+
+# data types from pysparkplug
+PSP_DATATYPES: dict[type, psp.datatype] = {
+    float: psp.DataType.Float64,
+    int: psp.DataType.Int64,
+    bool: psp.DataType.Boolean,
+    str: psp.DataType.String
+}
 
 class PahoJsonPublisher:
     '''Debug/verification publisher: plain JSON on human-readable topics to verify connection.'''
