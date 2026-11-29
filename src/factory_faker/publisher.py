@@ -1,7 +1,20 @@
 '''Publisher: Send the formatted data to the MQTT broker client'''
-import json, os
+import json, os, time
 import paho.mqtt.client as mqtt
+from .device import Device
+from .machine import Machine
 from .metrics import MetricData
+import pysparkplug as psp
+
+# data types from pysparkplug
+PSP_DATATYPES: dict[type, psp.DataType] = {
+    float: psp.DataType.FLOAT,
+    int: psp.DataType.INT64,
+    bool: psp.DataType.BOOLEAN,
+    str: psp.DataType.STRING
+}
+
+GROUP_ID = 'factory-faker'
 
 class PahoJsonPublisher:
     '''Debug/verification publisher: plain JSON on human-readable topics to verify connection.'''
@@ -36,3 +49,75 @@ class PahoJsonPublisher:
                     for m in metrics
                 ])
                 self._client.publish(topic, payload)
+
+class SparkplugPublisher:
+    def __init__(self, client=None):
+        self._client = client if client is not None else self._build_client()
+        self._edges: dict[str, psp.EdgeNode] = {}
+    
+    def _build_client(self):
+        return psp.Client(
+            client_id='sim_edge_node_01', # I think we want this to be the machine name
+            username=os.environ.get('MQTT_USER'),
+            password=os.environ.get('MQTT_PASS')
+        )
+    
+    def publish_births(self, machine: Machine):
+        '''Build the wire mirror of a single machine, called once, pre ticks'''
+        client = self._client
+        edge_node = self._build_edge_node(machine, client)
+        edge_node.connect(host=os.environ.get('MQTT_HOST', 'broker'), port=int(os.environ.get('MQTT_PORT', 1883)))
+        self._edges[machine.name] = edge_node
+        self._register_edge_node_devices(edge_node, machine)
+    
+    def _build_edge_node(self, machine: Machine, client: psp.Client) -> psp.EdgeNode:
+        '''Translate one Machine into pysparkplug mirror'''
+        node_metrics = []
+        edge_node = psp.EdgeNode(
+            group_id=GROUP_ID,
+            edge_node_id=machine.name,
+            metrics=node_metrics,
+            client=client
+        )
+        return edge_node
+    
+    def _register_edge_node_devices(self, edge_node: psp.EdgeNode, machine: Machine):
+        for device in machine.devices:
+            psp_device = self._build_psp_device(device)
+            edge_node.register(psp_device)
+    
+    def _build_psp_device(self, device: Device) -> psp.Device:
+        '''Translate a factory-faker.device to pysparkplug Device'''
+        metrics = [
+            psp.Metric(
+                timestamp=self._now_ms(),
+                name=sensor.name,
+                datatype=PSP_DATATYPES[sensor.DATATYPE],
+                value=sensor._value # TODO: make a getter or soemthing to set an initial value of sorts for DBIRTH
+            )
+            for sensor in device.sensors
+        ]
+        return psp.Device(device_id=device.name, metrics=metrics)
+    
+    def _now_ms(self) -> int:
+        return int(time.time() * 1000)
+    
+    def _declared_datatype(self, psp_device, metric_name: str) -> psp.DataType:
+        return psp_device.metrics[metric_name].datatype
+
+    def publish(self, tick_batches: dict[str, dict[str, list[MetricData]]]) -> None:
+        for machine_name, devices in tick_batches.items():
+            edge_node = self._edges[machine_name]                     # KeyError = machine never birthed
+            psp_devices = edge_node.devices                            # {device_id: psp.Device}
+            for device_name, metrics in devices.items():
+                psp_device = psp_devices[device_name]                  # KeyError = undeclared device
+                updated_metrics = [
+                    psp.Metric(
+                        timestamp=int(m.timestamp * 1000),
+                        name=m.name,
+                        datatype=self._declared_datatype(psp_device, m.name),
+                        value=m.value
+                    )
+                    for m in metrics
+                ]
+                edge_node.update_device(device_name, updated_metrics)

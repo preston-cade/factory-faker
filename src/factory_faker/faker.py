@@ -26,6 +26,10 @@ class FactoryFaker:
         ]
         return cls(machines, publisher, tick_seconds)
     
+    def connect_publisher(self) -> None:
+        '''Hand machine topology to publisher once, before ticking'''
+        self.publisher.publish_births(self.machines[0])
+    
     def tick(self) -> None:
         '''Advance sim time by oine tick and publish the flattened batch.'''
         self.t += self.tick_seconds

@@ -1,5 +1,5 @@
 from .faker import FactoryFaker
-from .publisher import PahoJsonPublisher
+from .publisher import PahoJsonPublisher, SparkplugPublisher
 
 class PrintPublisher:
     """Phase-1 stub: prints batches. Replaced by paho/pysparkplug versions later."""
@@ -20,8 +20,9 @@ def main() -> None:
              ]},
          ]},
     ]
-    publisher = PahoJsonPublisher()
+    publisher = SparkplugPublisher()
     faker = FactoryFaker.from_config(machines_cfg, publisher)
+    faker.connect_publisher() # For use with SparkplugPublisher involvement
     faker.run()
 
 if __name__ == "__main__":
