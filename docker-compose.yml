@@ -41,6 +41,11 @@ services:
   ignition:
     image: inductiveautomation/ignition:8.3
     container_name: ot-ignition
+    environment:
+      - IGNITION_EDITION=${IGNITION_EDITION}
+      - ACCEPT_IGNITION_EULA=${ACCEPT_IGNITION_EULA}
+      - GATEWAY_ADMIN_USERNAME=${GATEWAY_ADMIN_USERNAME}
+      - GATEWAY_ADMIN_PASSWORD=${GATEWAY_ADMIN_PASSWORD}
     volumes:
       - ignition-data:/var/lib/docker       # per official image docs — verify the exact path
     ports:
