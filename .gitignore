@@ -224,3 +224,6 @@ __marimo__/
 
 # Mosquitto MQTT
 mosquitto/passwd
+
+# Ignition Gateway
+secrets/gateway_admin_password
