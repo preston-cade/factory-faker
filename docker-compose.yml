@@ -1,5 +1,5 @@
 # docker-compose.yml — local OT dev stack: simulated factory + broker + viewer + historian + SCADA
-# All host bindings are loopback-only (127.0.0.1) — nothing exposed to the LAN.
+# All host bindings are loopback-only
 services:
   broker:
     image: eclipse-mosquitto:2
@@ -17,7 +17,7 @@ services:
       dockerfile: src/Dockerfile
     container_name: ot-faker
     environment:
-      - MQTT_HOST=broker                    # seam for the future PahoJsonPublisher
+      - MQTT_HOST=broker
       - MQTT_PORT=1883
       - MQTT_USER=${MQTT_USER}
       - MQTT_PASS=${MQTT_PASS}
@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:16                     # verify tag; 16 or 17 both fine — pick and pin
+    image: postgres:16
     container_name: ot-postgres
     environment:
       - POSTGRES_USER=faker_historian
@@ -47,7 +47,7 @@ services:
       - GATEWAY_ADMIN_USERNAME=${GATEWAY_ADMIN_USERNAME}
       - GATEWAY_ADMIN_PASSWORD=${GATEWAY_ADMIN_PASSWORD}
     volumes:
-      - ignition-data:/var/lib/docker       # per official image docs — verify the exact path
+      - ignition-data:/var/lib/docker
     ports:
       - "127.0.0.1:8088:8088"               # gateway at http://localhost:8088
     restart: unless-stopped
