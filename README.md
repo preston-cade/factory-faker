@@ -50,6 +50,32 @@ Credential hygiene: `.env`-driven secrets (gitignored), mosquitto salted-has pas
 ## Execution
 **Prereqs:** Docker + Docker Compose, Python 3.12+ (if modifying the faker itself). For inspecting broker traffic, any deskotp MQTT client works - I used MQTT Viewer pointed at `localhost:1883`
 
+1. Configure Secrets:  
+`cp .env.example .env # then edit: broker creds, Ignition admin password`
 
+2. Generate the mosquitto password file (path per `passwd.example`):  
+`docker run --rm -it eclipse-mosquitto mosquitto_passwd -c /mosquitto/config/passwd <username>`
+
+3. Bring up the stack:
+`docker compose up -d --build`
+
+4. Ignition (one-time setup):
+- Gateway at `http://localhost:8088`; log in with the `GATEWAY_ADMIN_PASSWORD` from `.env` (applies on first boot of gateway)
+- Verify image is **8.3.10** - pinned for use of Strategic Partner Modules
+- Install **MQTT Engine** module (Cirrus Link, trial liscense) via Config -> Modules -> Install
+- Edit the default Engine connection: server URL `broker:1883` with mosquitto credentials from `.env`
+- Restart the faker module after Engine connects: `docker compose restart faker` - This re-published births post-subscription, necessary for Engine to make the tag tree. (Will be resolved with REBIRTH handling)
+
+5. Open Designer, launch/create a project and expand the Tag Browser: `Edge Nodes -> factory-faker -> cmp01 -> cmo01_unit / cmp01_tank -> oil_temp / tank_water_temp`, updating live 
 ## Roadmap
+
+Tracked in Issues - highlights:
+
+1. REBIRTH hjandling (NCMD subscribe -> re-fire birth logic) - makes the documented restart workaround into hands-free recovery
+2. Primary--host awareness (optional STATE gating, spec-driven, consumer-agnostic)
+3. YAML config loading + Pydantic validation; multi-machine topology via sensor registry
+4. Tag history -> Postgres; alarm configuration
+5. FastAPI control plane: dynamic machine creation (POST -> live NBIRTH), fault injection, LWT/NDEATH stale-data demo
+
 ## Stack
+Python · paho-mqtt · pysparkplug · Docker Compose · Eclipse Mosquitto · Ignition 8.3.10 · MQTT Engine · PostgreSQL (pending)
