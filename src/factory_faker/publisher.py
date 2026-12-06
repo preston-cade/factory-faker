@@ -81,7 +81,7 @@ class SparkplugPublisher:
         )
         return edge_node
     
-    def _on_ncmd(self, edge_node: psp.EdgeNode, message: psp.message) -> None:
+    def _on_ncmd(self, edge_node: psp.EdgeNode, message: psp.Message) -> None:
         if not isinstance(message.payload, psp.NCmd):
             return
         
