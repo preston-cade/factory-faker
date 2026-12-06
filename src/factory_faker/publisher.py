@@ -72,12 +72,13 @@ class SparkplugPublisher:
     
     def _build_edge_node(self, machine: Machine, client: psp.Client) -> psp.EdgeNode:
         '''Translate one Machine into pysparkplug mirror'''
-        node_metrics = []
+        node_metrics = [] # May want something here
         edge_node = psp.EdgeNode(
             group_id=GROUP_ID,
             edge_node_id=machine.name,
             metrics=node_metrics,
-            client=client
+            client=client,
+            cmd_callback=self._on_ncmd
         )
         return edge_node
     
@@ -89,7 +90,7 @@ class SparkplugPublisher:
             if metric.name == 'Node Control/Rebirth' and metric.value is True:
                 self._rebirth_node(edge_node)
     
-    def _rebirth_node(edge_nopde: psp.EdgeNode) -> None:
+    def _rebirth_node(self, edge_nopde: psp.EdgeNode) -> None:
         '''Trigger a spec-compliant in-session NBIRTH + DBIRTH sequence on an EdgeNode.'''
         edge_node._seq = 0
         now = psp.get_current_timestamp()
