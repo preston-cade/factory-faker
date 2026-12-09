@@ -1,10 +1,11 @@
 '''Publisher: Send the formatted data to the MQTT broker client'''
-import json, os, time
+import json, os, time, threading
 import paho.mqtt.client as mqtt
 from .device import Device
 from .machine import Machine
 from .metrics import MetricData
 import pysparkplug as psp
+import itertools
 
 # data types from pysparkplug
 PSP_DATATYPES: dict[type, psp.DataType] = {
@@ -51,6 +52,9 @@ class PahoJsonPublisher:
                 self._client.publish(topic, payload)
 
 class SparkplugPublisher:
+    NODE_CONTROL_REBIRTH = 'Node Control/Rebirth'
+    SPB_SEQ_LIMIT = 256 # Sparkplug B sequence from 0-255
+    rebirth_lock = threading.Lock()
     def __init__(self, client=None):
         self._client = client if client is not None else self._build_client()
         self._edges: dict[str, psp.EdgeNode] = {}
@@ -62,6 +66,33 @@ class SparkplugPublisher:
             password=os.environ.get('MQTT_PASS')
         )
     
+    def handle_command(self, edge_node: psp.EdgeNode, message: psp.Message):
+        '''Route an incoming command message'''
+        print('node: ', edge_node)
+        if not isinstance(message.payload, psp.NCmd): # Check that it is a node command
+            return
+        
+        for metric in message.payload.metrics:
+            if metric.name == self.NODE_CONTROL_REBIRTH and metric.value is True:
+                # TODO: rebirth, starting with disconnect then reconnect, will potentially revice
+                threading.Thread(
+                    target=self._edge_node_rebirth,
+                    args=(edge_node, ),
+                    daemon=True
+                ).start()
+    
+    def _edge_node_rebirth(self, edge_node: psp.EdgeNode):
+        '''Edge Node Rebirth'''
+        if not self.rebirth_lock.acquire(blocking=False):
+            return
+        try:
+            edge_node.disconnect()
+            time.sleep(0.5)
+            edge_node.connect(host=os.environ.get('MQTT_HOST', 'broker'), port=int(os.environ.get('MQTT_PORT', 1883)))
+        finally:
+            self.rebirth_lock.release()
+            
+    
     def publish_births(self, machine: Machine):
         '''Build the wire mirror of a single machine, called once, pre ticks'''
         client = self._client
@@ -72,98 +103,108 @@ class SparkplugPublisher:
     
     def _build_edge_node(self, machine: Machine, client: psp.Client) -> psp.EdgeNode:
         '''Translate one Machine into pysparkplug mirror'''
-        node_metrics = [] # May want something here
+        node_metrics = [
+            # psp.Metric(
+            #     timestamp=self._now_ms(),
+            #     name=self.NODE_CONTROL_REBIRTH,
+            #     datatype=psp.DataType.BOOLEAN,
+            #     value=False
+            # )
+        ] # May want something here
         edge_node = psp.EdgeNode(
             group_id=GROUP_ID,
             edge_node_id=machine.name,
             metrics=node_metrics,
             client=client,
-            cmd_callback=self._on_ncmd
+            cmd_callback=self.handle_command
         )
         return edge_node
     
-    def _on_ncmd(self, edge_node: psp.EdgeNode, message: psp.Message) -> None:
-        if not isinstance(message.payload, psp.NCmd):
-            return
+    # def _on_ncmd(self, edge_node: psp.EdgeNode, message: psp.Message) -> None:
+    #     if not isinstance(message.payload, psp.NCmd):
+    #         return
         
-        for metric in message.payload.metrics:
-            if metric.name == 'Node Control/Rebirth' and metric.value is True:
-                self._rebirth_node(edge_node)
+    #     for metric in message.payload.metrics:
+    #         if metric.name == self.NODE_CONTROL_REBIRTH and metric.value is True:
+    #             print('A', message)
+    #             print('B', edge_node)
+    #             self._rebirth_node(edge_node) # I think part of the issue is this receiving more than one thing
     
-    def _rebirth_node(self, edge_nopde: psp.EdgeNode) -> None:
-        '''Trigger a spec-compliant in-session NBIRTH + DBIRTH sequence on an EdgeNode.'''
-        edge_node._seq = 0
-        now = psp.get_current_timestamp()
+    # def _rebirth_node(self, edge_node: psp.EdgeNode) -> None:
+    #     '''Trigger a spec-compliant in-session NBIRTH + DBIRTH sequence on an EdgeNode.'''
+    #     setattr(edge_node, '_EdgeNode__seq_cycler', itertools.cycle(range(self.SPB_SEQ_LIMIT))) # Resets EdgeNode Sequence Cycler
+    #     now = psp.get_current_timestamp()
 
-        birth_metrics = [
-            sp.Metric(
-                timestamp=now,
-                name=m.name,
-                datatype=m.datatype,
-                value=m.value,
-                alias=m.alias,
-                is_historical=m.is_historical,
-                is_null=m.is_null,
-                metadata=m.metadata,
-                properties=m.properties
-            )
-            for m in edge_node.metrics
-        ]
-        birth_metrics.append(
-            psp.Metric(
-                timestamp=now,
-                name='bdSeq',
-                datatype=psp.DataType.INT64,
-                value=edge_node._bd_seq
-            )
-        )
-        # 1. Publish NBIRTH (seq = 0, preserving current bdSeq)
-        nbirth_topic = sp.Topic(
-            group_id=edge_node.group_id,
-            message_type=sp.MessageType.NBIRTH,
-            edge_node_id=edge_node.edge_node_id,
-        )
-        nbirth_payload = sp.NBirth(
-            timestamp=now,
-            seq=edge_node._next_seq(),
-            metrics=birth_metrics,
-        )
-        edge_node._client.publish(
-            sp.Message(topic=nbirth_topic, payload=nbirth_payload, qos=sp.QoS.AT_MOST_ONCE, retain=False)
-        )
+    #     print('METRICS: ', edge_node.metrics)
 
-        # 2. Immediately publish DBIRTH for every attached device (seq = 1, 2, ...)
-        for device in edge_node.devices.values():
-            device_now = psp.get_current_timestamp()
-            dev_metrics = [
-                psp.Metric(
-                    timestamp=device_now,
-                    name=m.name,
-                    datatype=m.datatype,
-                    value=m.value,
-                    alias=m.alias,
-                    is_historical=m.is_historical,
-                    is_transient=m.is_transient,
-                    is_null=m.is_null,
-                    metadata=m.metadata,
-                    properties=m.properties,
-                )
-                for m in device.metrics
-            ]
-            dbirth_topic = sp.Topic(
-                group_id=edge_node.group_id,
-                message_type=psp.MessageType.DBIRTH,
-                edge_node_id=edge_node.edge_node_id,
-                device_id=device.device_id,
-            )
-            dbirth_payload = sp.DBirth(
-                timestamp=device_now,
-                seq=edge_node._next_seq(),
-                metrics=dev_metrics,
-            )
-            edge_node._client.publish(
-                psp.Message(topic=dbirth_topic, payload=dbirth_payload, qos=sp.QoS.AT_MOST_ONCE, retain=False)
-            )
+    #     birth_metrics = [
+    #         psp.Metric(
+    #             timestamp=now,
+    #             name=m.name,
+    #             datatype=m.datatype,
+    #             value=m.value,
+    #             alias=m.alias,
+    #             is_historical=m.is_historical,
+    #             is_null=m.is_null,
+    #             metadata=m.metadata
+    #         )
+    #         for m in edge_node.metrics
+    #     ]
+    #     birth_metrics.append(
+    #         psp.Metric(
+    #             timestamp=now,
+    #             name='bdSeq',
+    #             datatype=psp.DataType.INT64,
+    #             value=edge_node._bd_seq
+    #         )
+    #     )
+    #     # 1. Publish NBIRTH (seq = 0, preserving current bdSeq)
+    #     nbirth_topic = psp.Topic(
+    #         group_id=edge_node.group_id,
+    #         message_type=psp.MessageType.NBIRTH,
+    #         edge_node_id=edge_node.edge_node_id,
+    #     )
+    #     nbirth_payload = psp.NBirth(
+    #         timestamp=now,
+    #         seq=next(getattr(edge_node, '_EdgeNode__seq_cycler')),
+    #         metrics=birth_metrics,
+    #     )
+    #     edge_node._client.publish(
+    #         psp.Message(topic=nbirth_topic, payload=nbirth_payload, qos=psp.QoS.AT_MOST_ONCE, retain=False)
+    #     )
+
+    #     # 2. Immediately publish DBIRTH for every attached device (seq = 1, 2, ...)
+    #     for device in edge_node.devices.values():
+    #         print('Device metrics', device, device.metrics)
+    #         device_now = psp.get_current_timestamp()
+    #         dev_metrics = [
+    #             psp.Metric(
+    #                 timestamp=device_now,
+    #                 name=m.name,
+    #                 datatype=m.datatype,
+    #                 value=m.value,
+    #                 alias=m.alias,
+    #                 is_historical=m.is_historical,
+    #                 is_transient=m.is_transient,
+    #                 is_null=m.is_null,
+    #                 metadata=m.metadata
+    #             )
+    #             for m in device.metrics.values()
+    #         ]
+    #         dbirth_topic = psp.Topic(
+    #             group_id=edge_node.group_id,
+    #             message_type=psp.MessageType.DBIRTH,
+    #             edge_node_id=edge_node.edge_node_id,
+    #             device_id=device.device_id,
+    #         )
+    #         dbirth_payload = psp.DBirth(
+    #             timestamp=device_now,
+    #             seq=next(getattr(edge_node, '_EdgeNode__seq_cycler')),
+    #             metrics=dev_metrics,
+    #         )
+    #         edge_node._client.publish(
+    #             psp.Message(topic=dbirth_topic, payload=dbirth_payload, qos=psp.QoS.AT_MOST_ONCE, retain=False)
+    #         )
     
     def _register_edge_node_devices(self, edge_node: psp.EdgeNode, machine: Machine):
         for device in machine.devices:
