@@ -67,14 +67,7 @@ Credential hygiene: `.env`-driven secrets (gitignored), mosquitto salted-has pas
 
 5. Open Designer, launch/create a project and expand the Tag Browser: `Edge Nodes -> factory-faker -> cmp01 -> cmo01_unit / cmp01_tank -> oil_temp / tank_water_temp`, updating live 
 ## Roadmap
-
-Tracked in Issues - highlights:
-
-1. REBIRTH hjandling (NCMD subscribe -> re-fire birth logic) - makes the documented restart workaround into hands-free recovery
-2. Primary--host awareness (optional STATE gating, spec-driven, consumer-agnostic)
-3. YAML config loading + Pydantic validation; multi-machine topology via sensor registry
-4. Tag history -> Postgres; alarm configuration
-5. FastAPI control plane: dynamic machine creation (POST -> live NBIRTH), fault injection, LWT/NDEATH stale-data demo
+This project is actively developed.  See [Issues](https://github.com/preston-cade/factory-faker/issues) for planned features and known limitations.
 
 ## Stack
 Python · paho-mqtt · pysparkplug · Docker Compose · Eclipse Mosquitto · Ignition 8.3.10 · MQTT Engine · PostgreSQL (pending)
