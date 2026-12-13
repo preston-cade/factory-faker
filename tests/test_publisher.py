@@ -392,11 +392,13 @@ def rebirth_edge():
 
 def _rebirth_message(metrics):
     """Real psp.Message carrying a real NCmd payload — dispatch sees actual library types."""
-    payload = psp.NCmd(timestamp=psp.get_current_timestamp(), seq=0, metrics=metrics)
+    payload = psp.NCmd(timestamp=psp.get_current_timestamp(), metrics=metrics)
     return psp.Message(
         topic=psp.Topic(group_id=GROUP_ID, message_type=psp.MessageType.NCMD,
                         edge_node_id="cmp01"),
         payload=payload,
+        qos=psp.QoS.AT_MOST_ONCE,
+        retain=False
     )
 
 
