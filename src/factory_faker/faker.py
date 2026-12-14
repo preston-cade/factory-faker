@@ -29,7 +29,6 @@ class FactoryFaker:
     
     def connect_publisher(self) -> None:
         '''Hand machine topology to publisher once, before ticking'''
-        # self.publisher.publish_births(self.machines[0])
         for machine in self.machines:
             self.publisher.publish_births(machine)
     
