@@ -2,6 +2,7 @@
 import time
 from .machine import Machine
 from .device import Device, SensorSpec
+from .metrics import MetricData
 
 class FactoryFaker:
     '''Loads config, builds the floor, drives the clock, hands batches to a publisher.'''

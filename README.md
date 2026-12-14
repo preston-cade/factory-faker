@@ -41,9 +41,9 @@ Swapping Sparkplug B for any other transport means changing only one file.
 - Full Docker compose stack: auth-enabled Mosquitto, faker, Ignition 8.3.10, Postgres (awaiting Historian Phase)
 Credential hygiene: `.env`-driven secrets (gitignored), mosquitto salted-has password file, no secrets in images or git history
 - Unit-tested publisher
+- Node Control/Rebirth: automatic - triggers disconnect -> reconnect of EdgeNode in background thread.  Ticks published during reconnect window (~0.5s) are dropped.
 #### Not Yet
-- REBIRTH handling: the publisher does not yet honor consumer-iniated NCMD Rebirth requests. Results in that after Ignition connects, the faker needs to be restarted so births arrive post-subscription (see Execution). Issue #1
-- Primaryu-host awareness (STATE publish/subscribe) - Issue #2
+- Primary-host awareness (STATE publish/subscribe) - Issue #2
 - Node heartbeat metrics - Issue #3
 - YAML config: machine topology is currently hardcoded in `__main__.py` - Issue #4
 - Historian (tag history -> Postgres), alarms, more machines, more devices, more sensors, FastAPI control plane with fault injection
@@ -64,18 +64,10 @@ Credential hygiene: `.env`-driven secrets (gitignored), mosquitto salted-has pas
 - Verify image is **8.3.10** - pinned for use of Strategic Partner Modules
 - Install **MQTT Engine** module (Cirrus Link, trial liscense) via Config -> Modules -> Install
 - Edit the default Engine connection: server URL `broker:1883` with mosquitto credentials from `.env`
-- Restart the faker module after Engine connects: `docker compose restart faker` - This re-published births post-subscription, necessary for Engine to make the tag tree. (Will be resolved with REBIRTH handling)
 
 5. Open Designer, launch/create a project and expand the Tag Browser: `Edge Nodes -> factory-faker -> cmp01 -> cmo01_unit / cmp01_tank -> oil_temp / tank_water_temp`, updating live 
 ## Roadmap
-
-Tracked in Issues - highlights:
-
-1. REBIRTH hjandling (NCMD subscribe -> re-fire birth logic) - makes the documented restart workaround into hands-free recovery
-2. Primary--host awareness (optional STATE gating, spec-driven, consumer-agnostic)
-3. YAML config loading + Pydantic validation; multi-machine topology via sensor registry
-4. Tag history -> Postgres; alarm configuration
-5. FastAPI control plane: dynamic machine creation (POST -> live NBIRTH), fault injection, LWT/NDEATH stale-data demo
+This project is actively developed.  See [Issues](https://github.com/preston-cade/factory-faker/issues) for planned features and known limitations.
 
 ## Stack
 Python · paho-mqtt · pysparkplug · Docker Compose · Eclipse Mosquitto · Ignition 8.3.10 · MQTT Engine · PostgreSQL (pending)

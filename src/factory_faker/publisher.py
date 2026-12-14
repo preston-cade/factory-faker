@@ -1,5 +1,5 @@
 '''Publisher: Send the formatted data to the MQTT broker client'''
-import json, os, time
+import json, os, time, threading
 import paho.mqtt.client as mqtt
 from .device import Device
 from .machine import Machine
@@ -51,9 +51,13 @@ class PahoJsonPublisher:
                 self._client.publish(topic, payload)
 
 class SparkplugPublisher:
-    def __init__(self, client=None):
+    NODE_CONTROL_REBIRTH = 'Node Control/Rebirth'
+    SPB_SEQ_LIMIT = 256 # Sparkplug B sequence from 0-255
+    rebirth_lock = threading.Lock()
+    def __init__(self, client=None, run_rebirth=None):
         self._client = client if client is not None else self._build_client()
         self._edges: dict[str, psp.EdgeNode] = {}
+        self._run_rebirth = run_rebirth or self._spawn_rebirth_thread
     
     def _build_client(self):
         return psp.Client(
@@ -61,6 +65,30 @@ class SparkplugPublisher:
             username=os.environ.get('MQTT_USER'),
             password=os.environ.get('MQTT_PASS')
         )
+    
+    def handle_command(self, edge_node: psp.EdgeNode, message: psp.Message):
+        '''Route an incoming command message'''
+        if not isinstance(message.payload, psp.NCmd): # Check that it is a node command
+            return
+        
+        for metric in message.payload.metrics:
+            if metric.name == self.NODE_CONTROL_REBIRTH and metric.value is True:
+                self._run_rebirth(self._edge_node_rebirth, edge_node)
+    
+    def _edge_node_rebirth(self, edge_node: psp.EdgeNode):
+        '''Edge Node Rebirth'''
+        if not self.rebirth_lock.acquire(blocking=False):
+            return
+        try:
+            edge_node.disconnect()
+            time.sleep(0.5)
+            edge_node.connect(host=os.environ.get('MQTT_HOST', 'broker'), port=int(os.environ.get('MQTT_PORT', 1883)))
+        finally:
+            self.rebirth_lock.release()
+    
+    def _spawn_rebirth_thread(self, fn, *args):
+        threading.Thread(target=fn, args=args, daemon=True).start()
+            
     
     def publish_births(self, machine: Machine):
         '''Build the wire mirror of a single machine, called once, pre ticks'''
@@ -77,7 +105,8 @@ class SparkplugPublisher:
             group_id=GROUP_ID,
             edge_node_id=machine.name,
             metrics=node_metrics,
-            client=client
+            client=client,
+            cmd_callback=self.handle_command
         )
         return edge_node
     
