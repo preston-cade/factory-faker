@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=64", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "factory_faker"
-version = "0.2.0"
+dynamic = ["version"]
 description = "Simulated industrial data source: Python factory → Sparkplug B/MQTT → Ignition"
 readme = "README.md"
 license = "MIT"
@@ -15,3 +15,7 @@ Repository = "https://github.com/preston-cade/factory-faker"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools_scm]
+tag_regex = "^(?:[vV])?(?P<version>[0-9]+[^-]*)$"
+fallback_version = "0.0.0+nogit"
