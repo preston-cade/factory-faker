@@ -55,16 +55,16 @@ class SparkplugPublisher:
     SPB_SEQ_LIMIT = 256 # Sparkplug B sequence from 0-255
     rebirth_lock = threading.Lock()
     def __init__(self, client=None, run_rebirth=None):
-        self._client = client if client is not None else self._build_client()
+        # self._client = client if client is not None else self._build_client()
         self._edges: dict[str, psp.EdgeNode] = {}
         self._run_rebirth = run_rebirth or self._spawn_rebirth_thread
     
-    def _build_client(self):
-        return psp.Client(
-            client_id='sim_edge_node_01', # I think we want this to be the machine name
-            username=os.environ.get('MQTT_USER'),
-            password=os.environ.get('MQTT_PASS')
-        )
+    # def _build_client(self):
+    #     return psp.Client(
+    #         client_id='sim_edge_node_01', # I think we want this to be the machine name
+    #         username=os.environ.get('MQTT_USER'),
+    #         password=os.environ.get('MQTT_PASS')
+    #     )
     
     def handle_command(self, edge_node: psp.EdgeNode, message: psp.Message):
         '''Route an incoming command message'''
@@ -92,23 +92,42 @@ class SparkplugPublisher:
     
     def publish_births(self, machine: Machine):
         '''Build the wire mirror of a single machine, called once, pre ticks'''
-        client = self._client
-        edge_node = self._build_edge_node(machine, client)
+        # client = self._client
+        # edge_node = self._build_edge_node(machine, client)
+        edge_node = self._build_edge_node(machine)
         edge_node.connect(host=os.environ.get('MQTT_HOST', 'broker'), port=int(os.environ.get('MQTT_PORT', 1883)))
         self._edges[machine.name] = edge_node
         self._register_edge_node_devices(edge_node, machine)
     
-    def _build_edge_node(self, machine: Machine, client: psp.Client) -> psp.EdgeNode:
+    # def _build_edge_node(self, machine: Machine, client: psp.Client) -> psp.EdgeNode:
+    #     '''Translate one Machine into pysparkplug mirror'''
+    #     node_metrics = []
+    #     edge_node = psp.EdgeNode(
+    #         group_id=GROUP_ID,
+    #         edge_node_id=machine.name,
+    #         metrics=node_metrics,
+    #         client=client,
+    #         cmd_callback=self.handle_command
+    #     )
+    #     return edge_node
+
+    def _build_edge_node(self, machine: Machine) -> psp.EdgeNode:
         '''Translate one Machine into pysparkplug mirror'''
+        def build_client() -> psp.Client:
+            return psp.Client(
+                client_id=f"{machine.name}_client",
+                username=os.environ.get('MQTT_USER'),
+                password=os.environ.get('MQTT_PASS')
+            )
         node_metrics = []
-        edge_node = psp.EdgeNode(
+        return psp.EdgeNode(
             group_id=GROUP_ID,
             edge_node_id=machine.name,
             metrics=node_metrics,
-            client=client,
+            client=build_client(),
             cmd_callback=self.handle_command
         )
-        return edge_node
+
     
     def _register_edge_node_devices(self, edge_node: psp.EdgeNode, machine: Machine):
         for device in machine.devices:
