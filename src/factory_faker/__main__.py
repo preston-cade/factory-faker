@@ -19,6 +19,17 @@ def main() -> None:
                   "params": {"start": 15.0, "target": 55.0, "k": 0.04, "noise": 0.2}},
              ]},
          ]},
+         {"name": "cmp02",
+          "devices": [
+              {"name": "cmp02_unit", "sensors": [
+                  {"type": "temperature", "name": "oil_temp", "unit": "°C",
+                  "params": {"start": 20.0, "target": 75.0, "k": 0.08, "noise": 0.3}},
+              ]},
+              {"name": "cmp02_tank", "sensors": [
+                  {"type": "temperature", "name": "tank_water_temp", "unit": "°C",
+                  "params": {"start": 15.0, "target": 55.0, "k": 0.04, "noise": 0.2}},
+              ]},
+          ]},
     ]
     publisher = SparkplugPublisher()
     faker = FactoryFaker.from_config(machines_cfg, publisher)

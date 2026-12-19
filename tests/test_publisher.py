@@ -292,7 +292,8 @@ class _StubPspClient(psp.Client):
 
 
 def test_build_edge_node_sets_namespace_identity(spb_publisher, machine):
-    edge = spb_publisher._build_edge_node(machine, client=_StubPspClient())
+    # edge = spb_publisher._build_edge_node(machine, client=_StubPspClient())
+    edge = spb_publisher._build_edge_node(machine)
     assert edge.group_id == GROUP_ID
     assert edge.edge_node_id == "cmp01"
 
